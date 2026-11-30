@@ -129,18 +129,25 @@ export default function UserMenu() {
             </div>
           </div>
 
-          {isAdmin && (
-            <div className="py-1 border-b border-neutral-100">
-              <Link
-                href="/admin/users"
-                onClick={() => setOpen(false)}
-                className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-neutral-800 hover:bg-neutral-50 transition-colors"
-              >
-                <Users className="w-4 h-4 text-black" />
-                User Management
-              </Link>
-            </div>
-          )}
+          <div className="py-1 border-b border-neutral-100">
+            <Link
+              href="/admin"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-neutral-800 hover:bg-neutral-50 transition-colors"
+            >
+              {isAdmin ? (
+                <>
+                  <ShieldCheck className="w-4 h-4 text-black" />
+                  Admin Dashboard
+                </>
+              ) : (
+                <>
+                  <Eye className="w-4 h-4 text-black" />
+                  Dashboard (View Only)
+                </>
+              )}
+            </Link>
+          </div>
 
           <div className="py-1">
             <button
