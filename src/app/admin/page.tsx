@@ -171,6 +171,7 @@ export default function AdminHrDashboardPage() {
   const [savingCandidate, setSavingCandidate] = useState(false);
   const [judgingCandidateId, setJudgingCandidateId] = useState<number | null>(null);
   const [uploadingDriveId, setUploadingDriveId] = useState<number | null>(null);
+  const [batchBusy, setBatchBusy] = useState(false);
 
   // New Job form
   const [showAddJob, setShowAddJob] = useState(false);
@@ -496,6 +497,62 @@ export default function AdminHrDashboardPage() {
     } catch (err: any) {
       setNotification({ type: "error", message: err.message });
     }
+  };
+
+  const handleBatchJudgePending = async () => {
+    if (!isAdmin || !session?.access_token) return;
+    const pending = candidates.filter((c) => c.ai_score === null);
+    if (pending.length === 0) return;
+    setBatchBusy(true);
+    let judgedCount = 0;
+    for (const cand of pending) {
+      try {
+        const res = await fetch(`/api/admin/candidates/${cand.id}/judge`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        });
+        if (res.ok) judgedCount++;
+      } catch {
+        // continue batch
+      }
+    }
+    await loadDashboardData();
+    setBatchBusy(false);
+    setNotification({
+      type: "success",
+      message: `Batch AI evaluation completed for ${judgedCount} of ${pending.length} pending candidate(s).`,
+    });
+  };
+
+  const handleBatchAutoShortlist = async () => {
+    if (!isAdmin || !session?.access_token) return;
+    const highFits = candidates.filter(
+      (c) => c.hr_status === "pending" && (c.ai_score ?? 0) >= 75
+    );
+    if (highFits.length === 0) return;
+    setBatchBusy(true);
+    let updatedCount = 0;
+    for (const cand of highFits) {
+      try {
+        const res = await fetch("/api/admin/candidates", {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({ id: cand.id, hr_status: "shortlisted" }),
+        });
+        if (res.ok) updatedCount++;
+      } catch {
+        // continue batch
+      }
+    }
+    await loadDashboardData();
+    setBatchBusy(false);
+    setNotification({
+      type: "success",
+      message: `Auto-shortlisted ${updatedCount} candidate(s) with Gemini AI score ≥ 75.`,
+    });
   };
 
   const handleImportDriveFile = async (file: DriveFileSummary) => {
@@ -846,6 +903,7 @@ export default function AdminHrDashboardPage() {
             <AdminOverview
               candidates={candidates}
               jobs={jobs}
+              accessToken={session?.access_token}
               integrations={integrations}
               onReviewCandidate={openCandidateDrawer}
               onNavigateTab={(t) => setActiveTab(t)}
@@ -857,9 +915,12 @@ export default function AdminHrDashboardPage() {
               candidates={candidates}
               isAdmin={isAdmin}
               judgingCandidateId={judgingCandidateId}
+              batchBusy={batchBusy}
               onReview={openCandidateDrawer}
               onRejudge={handleRejudgeCandidate}
               onQuickStatusChange={handleQuickStatusChange}
+              onBatchJudgePending={handleBatchJudgePending}
+              onBatchAutoShortlist={handleBatchAutoShortlist}
             />
           )}
 
@@ -1335,6 +1396,7 @@ export default function AdminHrDashboardPage() {
       <CandidateDrawer
         candidate={selectedCandidate}
         isAdmin={isAdmin}
+        accessToken={session?.access_token}
         editHrStatus={editHrStatus}
         editHrNotes={editHrNotes}
         savingCandidate={savingCandidate}

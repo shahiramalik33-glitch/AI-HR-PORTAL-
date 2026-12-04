@@ -96,7 +96,7 @@ export default function LoginPage() {
             • <strong className="text-black">Admin:</strong> Can create new users & manage roles.
           </p>
           <p>
-            • <strong className="text-black">Viewer:</strong> Read-only access to browse products & catalog.
+            • <strong className="text-black">Viewer:</strong> Read-only access to view open jobs &amp; candidate evaluations.
           </p>
         </div>
 

@@ -20,15 +20,19 @@ import {
   LayoutList,
   Columns3,
   Download,
+  Zap,
 } from "lucide-react";
 
 interface CandidatesPipelineProps {
   candidates: CandidateApplication[];
   isAdmin: boolean;
   judgingCandidateId: number | null;
+  batchBusy?: boolean;
   onReview: (c: CandidateApplication) => void;
   onRejudge: (id: number) => void;
   onQuickStatusChange: (id: number, status: HrCandidateStatus) => void;
+  onBatchJudgePending?: () => void;
+  onBatchAutoShortlist?: () => void;
 }
 
 const KANBAN_COLUMNS: { status: HrCandidateStatus; title: string; dot: string }[] = [
@@ -43,9 +47,12 @@ export default function CandidatesPipeline({
   candidates,
   isAdmin,
   judgingCandidateId,
+  batchBusy = false,
   onReview,
   onRejudge,
   onQuickStatusChange,
+  onBatchJudgePending,
+  onBatchAutoShortlist,
 }: CandidatesPipelineProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -127,6 +134,61 @@ export default function CandidatesPipeline({
 
   return (
     <section className="space-y-4">
+      {/* Smart Triage Bar */}
+      {isAdmin &&
+        (candidates.some((c) => c.ai_score === null) ||
+          candidates.some(
+            (c) => c.hr_status === "pending" && (c.ai_score ?? 0) >= 75
+          )) && (
+          <div className="bg-purple-50/70 border border-purple-200/80 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs text-purple-950 font-medium">
+              <Zap className="w-4 h-4 text-purple-600 shrink-0" />
+              <span>
+                <strong>Smart Triage:</strong>{" "}
+                {candidates.filter((c) => c.ai_score === null).length} unjudged CV(s)
+                {" · "}
+                {
+                  candidates.filter(
+                    (c) => c.hr_status === "pending" && (c.ai_score ?? 0) >= 75
+                  ).length
+                }{" "}
+                pending candidate(s) scored 75+
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {onBatchJudgePending &&
+                candidates.some((c) => c.ai_score === null) && (
+                  <button
+                    type="button"
+                    disabled={batchBusy}
+                    onClick={onBatchJudgePending}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold disabled:opacity-50"
+                  >
+                    {batchBusy ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-3.5 h-3.5" />
+                    )}
+                    Auto-Judge Pending
+                  </button>
+                )}
+              {onBatchAutoShortlist &&
+                candidates.some(
+                  (c) => c.hr_status === "pending" && (c.ai_score ?? 0) >= 75
+                ) && (
+                  <button
+                    type="button"
+                    disabled={batchBusy}
+                    onClick={onBatchAutoShortlist}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold disabled:opacity-50"
+                  >
+                    Auto-Shortlist 75+
+                  </button>
+                )}
+            </div>
+          </div>
+        )}
+
       {/* Toolbar */}
       <div className="bg-white rounded-2xl border border-neutral-200/80 p-3.5 flex flex-col xl:flex-row gap-3 justify-between">
         <div className="relative flex-1 max-w-md">

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { CandidateApplication, JobPosting } from "@/types/hr.types";
 import { cn } from "@/lib/utils";
 import {
@@ -19,11 +19,22 @@ import {
   CheckCircle2,
   AlertCircle,
   TrendingUp,
+  Loader2,
+  Send,
+  Brain,
 } from "lucide-react";
+
+interface AiBriefData {
+  headline?: string;
+  top_picks?: { id: number; name: string; role: string; reason: string }[];
+  skill_gaps?: string[];
+  next_actions?: string[];
+}
 
 interface AdminOverviewProps {
   candidates: CandidateApplication[];
   jobs: JobPosting[];
+  accessToken?: string;
   integrations: {
     supabase: { tablesReady: boolean; projectId: string };
     googleDrive: { connected: boolean; fileCount: number; folderId: string };
@@ -36,10 +47,72 @@ interface AdminOverviewProps {
 export default function AdminOverview({
   candidates,
   jobs,
+  accessToken,
   integrations,
   onReviewCandidate,
   onNavigateTab,
 }: AdminOverviewProps) {
+  const [briefLoading, setBriefLoading] = useState(false);
+  const [briefData, setBriefData] = useState<AiBriefData | null>(null);
+  const [briefError, setBriefError] = useState<string | null>(null);
+
+  const [copilotQuery, setCopilotQuery] = useState("");
+  const [queryLoading, setQueryLoading] = useState(false);
+  const [queryResult, setQueryResult] = useState<{
+    answer: string;
+    matchedCandidateIds: number[];
+  } | null>(null);
+
+  const handleGenerateBrief = async () => {
+    if (!accessToken) return;
+    setBriefLoading(true);
+    setBriefError(null);
+    try {
+      const res = await fetch("/api/admin/ai-insights", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ mode: "brief" }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to generate brief");
+      setBriefData(json.data);
+    } catch (err: any) {
+      setBriefError(err.message);
+    } finally {
+      setBriefLoading(false);
+    }
+  };
+
+  const handleAskCopilot = async (preset?: string) => {
+    const q = (preset || copilotQuery).trim();
+    if (!q || !accessToken) return;
+    setCopilotQuery(q);
+    setQueryLoading(true);
+    setBriefError(null);
+    try {
+      const res = await fetch("/api/admin/ai-insights", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ mode: "query", question: q }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Query failed");
+      setQueryResult({
+        answer: json.data?.answer || "No answer returned.",
+        matchedCandidateIds: json.data?.matchedCandidateIds || [],
+      });
+    } catch (err: any) {
+      setBriefError(err.message);
+    } finally {
+      setQueryLoading(false);
+    }
+  };
   const scored = candidates.filter((c) => typeof c.ai_score === "number");
   const avgScore = scored.length
     ? Math.round(
@@ -523,6 +596,217 @@ export default function AdminOverview({
               </div>
             ))}
           </div>
+        </div>
+      </div>
+
+      {/* Smart AI Talent Copilot & Skills Intelligence */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-8 bg-gradient-to-br from-neutral-950 via-neutral-900 to-neutral-800 text-white rounded-2xl p-6 space-y-5 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-purple-300 mb-1">
+                <Brain className="w-3.5 h-3.5" />
+                Gemini AI Talent Copilot
+              </div>
+              <h3 className="text-base font-bold">
+                Smart Hiring Intelligence &amp; Natural-Language Search
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={handleGenerateBrief}
+              disabled={briefLoading || candidates.length === 0}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-black hover:bg-neutral-200 text-xs font-bold transition-colors disabled:opacity-50 shrink-0"
+            >
+              {briefLoading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+              )}
+              {briefLoading ? "Analyzing..." : "Generate AI Hiring Brief"}
+            </button>
+          </div>
+
+          {/* Natural-Language Query Bar */}
+          <div className="space-y-2">
+            <div className="relative flex items-center">
+              <input
+                type="text"
+                value={copilotQuery}
+                onChange={(e) => setCopilotQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleAskCopilot();
+                }}
+                placeholder='Ask AI anything: e.g. "Who is our best fit candidate?" or "Compare top applicants"'
+                className="w-full bg-white/10 border border-white/15 text-white placeholder-neutral-400 text-xs pl-4 pr-11 py-2.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-400"
+              />
+              <button
+                type="button"
+                onClick={() => handleAskCopilot()}
+                disabled={queryLoading || !copilotQuery.trim()}
+                className="absolute right-1.5 p-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white disabled:opacity-40"
+              >
+                {queryLoading ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Send className="w-3.5 h-3.5" />
+                )}
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                "Who should we interview first?",
+                "Summarize candidate skill gaps",
+                "List shortlisted or high-scoring talent",
+              ].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => handleAskCopilot(preset)}
+                  className="text-[11px] px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-neutral-200 transition-colors"
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {briefError && (
+            <div className="p-3 rounded-xl bg-rose-500/20 border border-rose-400/30 text-xs text-rose-200">
+              {briefError}
+            </div>
+          )}
+
+          {queryResult && (
+            <div className="p-4 rounded-xl bg-white/10 border border-white/15 space-y-2.5 text-xs">
+              <div className="font-bold text-purple-300">Copilot Answer</div>
+              <p className="text-neutral-100 leading-relaxed">
+                {queryResult.answer}
+              </p>
+              {queryResult.matchedCandidateIds.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {queryResult.matchedCandidateIds.map((cid) => {
+                    const matched = candidates.find((c) => c.id === cid);
+                    if (!matched) return null;
+                    return (
+                      <button
+                        key={cid}
+                        type="button"
+                        onClick={() => onReviewCandidate(matched)}
+                        className="px-2.5 py-1 rounded-lg bg-white text-black font-semibold hover:bg-purple-100"
+                      >
+                        Inspect {matched.full_name} ({matched.ai_score ?? "—"})
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {briefData && (
+            <div className="p-4 rounded-xl bg-white/10 border border-white/15 space-y-3 text-xs">
+              {briefData.headline && (
+                <p className="font-semibold text-white">{briefData.headline}</p>
+              )}
+              {briefData.top_picks && briefData.top_picks.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="text-[11px] uppercase tracking-wider text-purple-300 font-bold">
+                    Recommended Interviews
+                  </div>
+                  {briefData.top_picks.map((pick) => {
+                    const matched = candidates.find((c) => c.id === pick.id);
+                    return (
+                      <div
+                        key={pick.id}
+                        className="flex items-center justify-between gap-2 bg-black/30 rounded-lg p-2.5"
+                      >
+                        <div>
+                          <span className="font-bold text-white">
+                            {pick.name}
+                          </span>{" "}
+                          <span className="text-neutral-400">
+                            ({pick.role})
+                          </span>
+                          <div className="text-[11px] text-neutral-300">
+                            {pick.reason}
+                          </div>
+                        </div>
+                        {matched && (
+                          <button
+                            type="button"
+                            onClick={() => onReviewCandidate(matched)}
+                            className="px-2.5 py-1 rounded-md bg-white text-black font-semibold shrink-0"
+                          >
+                            Open
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              {briefData.next_actions && briefData.next_actions.length > 0 && (
+                <div>
+                  <div className="text-[11px] uppercase tracking-wider text-emerald-300 font-bold mb-1">
+                    Recommended Actions
+                  </div>
+                  <ul className="space-y-1 text-neutral-200">
+                    {briefData.next_actions.map((a, idx) => (
+                      <li key={idx}>• {a}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Top Extracted Candidate Skills */}
+        <div className="lg:col-span-4 bg-white rounded-2xl border border-neutral-200/80 p-6">
+          <h3 className="text-sm font-bold text-neutral-900">
+            Talent Skill Supply
+          </h3>
+          <p className="text-xs text-neutral-500 mb-4">
+            Most frequent skills extracted by Gemini AI across CVs
+          </p>
+
+          {(() => {
+            const counts = new Map<string, number>();
+            candidates.forEach((c) =>
+              (c.ai_skills || []).forEach((s) => {
+                const key = s.trim();
+                if (key) counts.set(key, (counts.get(key) || 0) + 1);
+              })
+            );
+            const topSkills = Array.from(counts.entries())
+              .sort((a, b) => b[1] - a[1])
+              .slice(0, 10);
+
+            if (topSkills.length === 0) {
+              return (
+                <p className="text-xs text-neutral-500 py-8 text-center bg-neutral-50 rounded-xl">
+                  Skills will appear as CVs are evaluated by Gemini AI.
+                </p>
+              );
+            }
+
+            return (
+              <div className="flex flex-wrap gap-2">
+                {topSkills.map(([skill, count]) => (
+                  <span
+                    key={skill}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-neutral-50 border border-neutral-200 text-xs font-medium text-neutral-800"
+                  >
+                    {skill}
+                    <span className="px-1.5 py-0.5 rounded-md bg-neutral-900 text-white text-[10px] font-bold">
+                      {count}
+                    </span>
+                  </span>
+                ))}
+              </div>
+            );
+          })()}
         </div>
       </div>
     </div>

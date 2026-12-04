@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { CandidateApplication, HrCandidateStatus } from "@/types/hr.types";
 import { cn } from "@/lib/utils";
 import {
@@ -24,11 +24,16 @@ import {
   Trash2,
   FileText,
   Calendar,
+  MessageSquarePlus,
+  Send,
+  Copy,
+  Check,
 } from "lucide-react";
 
 interface CandidateDrawerProps {
   candidate: CandidateApplication | null;
   isAdmin: boolean;
+  accessToken?: string;
   editHrStatus: HrCandidateStatus;
   editHrNotes: string;
   savingCandidate: boolean;
@@ -54,6 +59,7 @@ const HR_STAGES: { value: HrCandidateStatus; label: string }[] = [
 export default function CandidateDrawer({
   candidate,
   isAdmin,
+  accessToken,
   editHrStatus,
   editHrNotes,
   savingCandidate,
@@ -67,7 +73,64 @@ export default function CandidateDrawer({
   onUploadDrive,
   onDelete,
 }: CandidateDrawerProps) {
+  const [kitLoading, setKitLoading] = useState<string | null>(null);
+  const [kitOutput, setKitOutput] = useState<{
+    type: "questions" | "invite_email" | "rejection_email";
+    result: any;
+  } | null>(null);
+  const [kitError, setKitError] = useState<string | null>(null);
+  const [copiedKit, setCopiedKit] = useState(false);
+
+  useEffect(() => {
+    setKitOutput(null);
+    setKitError(null);
+    setCopiedKit(false);
+  }, [candidate?.id]);
+
   if (!candidate) return null;
+
+  const handleGenerateKit = async (
+    type: "questions" | "invite_email" | "rejection_email"
+  ) => {
+    if (!accessToken) return;
+    setKitLoading(type);
+    setKitError(null);
+    try {
+      const res = await fetch(
+        `/api/admin/candidates/${candidate.id}/interview-kit`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({ type }),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to generate AI kit");
+      setKitOutput({ type, result: data.result });
+    } catch (err: any) {
+      setKitError(err.message);
+    } finally {
+      setKitLoading(null);
+    }
+  };
+
+  const handleCopyKit = () => {
+    if (!kitOutput) return;
+    const text =
+      kitOutput.type === "questions"
+        ? (kitOutput.result?.questions || [])
+            .map((q: any, i: number) => `${i + 1}. [${q.topic}] ${q.question}`)
+            .join("\n")
+        : `Subject: ${kitOutput.result?.subject || ""}\n\n${
+            kitOutput.result?.body || ""
+          }`;
+    navigator.clipboard.writeText(text);
+    setCopiedKit(true);
+    setTimeout(() => setCopiedKit(false), 2000);
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-[1px]">
@@ -359,6 +422,112 @@ export default function CandidateDrawer({
               </div>
             )}
           </div>
+
+          {/* Smart AI Interview & Outreach Kit */}
+          {isAdmin && (
+            <div className="bg-white rounded-2xl border border-neutral-200 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+                  Smart AI HR Kit
+                </div>
+                {kitOutput && (
+                  <button
+                    type="button"
+                    onClick={handleCopyKit}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-700 hover:text-black"
+                  >
+                    {copiedKit ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                    {copiedKit ? "Copied" : "Copy"}
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={!!kitLoading}
+                  onClick={() => handleGenerateKit("questions")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-700 text-white text-xs font-semibold disabled:opacity-50"
+                >
+                  {kitLoading === "questions" ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <MessageSquarePlus className="w-3.5 h-3.5" />
+                  )}
+                  Tailored Interview Questions
+                </button>
+                <button
+                  type="button"
+                  disabled={!!kitLoading}
+                  onClick={() => handleGenerateKit("invite_email")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-200 hover:bg-neutral-50 text-xs font-semibold disabled:opacity-50"
+                >
+                  {kitLoading === "invite_email" ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Send className="w-3.5 h-3.5 text-emerald-600" />
+                  )}
+                  Draft Interview Invite
+                </button>
+                <button
+                  type="button"
+                  disabled={!!kitLoading}
+                  onClick={() => handleGenerateKit("rejection_email")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-200 hover:bg-neutral-50 text-xs font-semibold disabled:opacity-50"
+                >
+                  {kitLoading === "rejection_email" ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Mail className="w-3.5 h-3.5 text-rose-600" />
+                  )}
+                  Draft Rejection Email
+                </button>
+              </div>
+
+              {kitError && (
+                <div className="p-2.5 rounded-xl bg-rose-50 text-rose-700 text-xs">
+                  {kitError}
+                </div>
+              )}
+
+              {kitOutput?.type === "questions" && (
+                <div className="space-y-2 pt-1">
+                  {(kitOutput.result?.questions || []).map(
+                    (q: any, idx: number) => (
+                      <div
+                        key={idx}
+                        className="p-3 rounded-xl bg-neutral-50 border border-neutral-200/70 text-xs space-y-1"
+                      >
+                        <div className="font-bold text-neutral-900">
+                          {idx + 1}. {q.question}
+                        </div>
+                        <div className="text-[11px] text-neutral-500">
+                          <strong>{q.topic}:</strong> {q.what_to_look_for}
+                        </div>
+                      </div>
+                    )
+                  )}
+                </div>
+              )}
+
+              {(kitOutput?.type === "invite_email" ||
+                kitOutput?.type === "rejection_email") && (
+                <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200/70 text-xs space-y-2">
+                  <div className="font-bold text-neutral-900">
+                    Subject: {kitOutput.result?.subject}
+                  </div>
+                  <p className="text-neutral-700 whitespace-pre-wrap leading-relaxed">
+                    {kitOutput.result?.body}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* HR Pipeline Decision */}
           {isAdmin && (
