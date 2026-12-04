@@ -28,7 +28,7 @@ export default function LoginPage() {
       if (signInError) {
         setError(signInError.message || "Failed to sign in. Please check your credentials.");
       } else {
-        router.push("/");
+        router.push("/admin");
       }
     } catch (err: any) {
       setError(err.message || "An unexpected error occurred.");
@@ -56,17 +56,17 @@ export default function LoginPage() {
           <div className="flex flex-col gap-3">
             {role === "admin" && (
               <Link
-                href="/admin/users"
+                href="/admin"
                 className="w-full bg-black hover:bg-neutral-800 text-white py-3 rounded-full text-sm font-medium transition-colors"
               >
-                Go to Admin Users Panel
+                Go to Admin HR Portal
               </Link>
             )}
             <Link
               href="/"
               className="w-full border border-neutral-300 hover:bg-neutral-50 text-neutral-800 py-3 rounded-full text-sm font-medium transition-colors"
             >
-              Back to Shop
+              Back to Careers Portal
             </Link>
           </div>
         </div>
@@ -82,7 +82,7 @@ export default function LoginPage() {
             SIGN IN
           </h1>
           <p className="text-sm text-neutral-500">
-            Access your Shopco account and role dashboard
+            Sign in to access the HR Portal &amp; Candidate Dashboard
           </p>
         </div>
 

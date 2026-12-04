@@ -33,6 +33,7 @@ yarn-error.log*
 # service accounts and credentials
 *gen-lang-client*.json
 service-account*.json
+.cv-backups/
 
 # vercel
 .vercel

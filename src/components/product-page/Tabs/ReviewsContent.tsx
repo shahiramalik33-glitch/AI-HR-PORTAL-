@@ -8,7 +8,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import ReviewCard from "@/components/common/ReviewCard";
-import { reviewsData } from "@/app/page";
+import { reviewsData } from "@/lib/legacy-shop-data";
 import Link from "next/link";
 
 const ReviewsContent = () => {

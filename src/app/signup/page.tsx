@@ -42,7 +42,7 @@ export default function SignupPage() {
       // Auto sign in
       setTimeout(async () => {
         await signIn(email, password);
-        router.push(data.role === "admin" ? "/admin/users" : "/");
+        router.push("/admin");
       }, 1000);
     } catch (err: any) {
       setError(err.message || "An unexpected error occurred.");
@@ -58,7 +58,7 @@ export default function SignupPage() {
             CREATE ACCOUNT
           </h1>
           <p className="text-sm text-neutral-500">
-            Join Shopco to browse the store and manage roles
+            Register for the HR Portal (first user becomes Admin)
           </p>
         </div>
 

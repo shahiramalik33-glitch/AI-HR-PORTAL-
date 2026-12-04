@@ -1,52 +1,89 @@
--- Supabase SQL Schema for Ecommerce Products and Refunds
--- Run this in your Supabase SQL Editor: https://supabase.com/dashboard/project/exqxzgywbutshkqcxzqd/sql/new
+-- Supabase SQL Schema for AI HR Portal (Jobs & Candidates)
+-- Run this in your Supabase SQL Editor:
+-- https://supabase.com/dashboard/project/rvttsvvttibefirbzqrr/sql/new
 
--- 1. Create Products Table
-CREATE TABLE IF NOT EXISTS public.products (
+-- 1. Create Jobs Table
+CREATE TABLE IF NOT EXISTS public.jobs (
   id BIGSERIAL PRIMARY KEY,
-  name TEXT NOT NULL,
-  category TEXT,
-  price NUMERIC NOT NULL DEFAULT 0,
-  stock_status TEXT DEFAULT 'In stock',
-  description TEXT,
+  title TEXT NOT NULL,
+  department TEXT NOT NULL DEFAULT 'Engineering',
+  location TEXT NOT NULL DEFAULT 'Remote',
+  employment_type TEXT NOT NULL DEFAULT 'Full-time',
+  salary_range TEXT DEFAULT 'Competitive',
+  experience_level TEXT DEFAULT 'Mid-Senior',
+  required_skills TEXT[] DEFAULT '{}',
+  description TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed', 'draft')),
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Enable RLS
-ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.jobs ENABLE ROW LEVEL SECURITY;
 
--- Allow public read access
-DROP POLICY IF EXISTS "Allow public read on products" ON public.products;
-CREATE POLICY "Allow public read on products" ON public.products
+DROP POLICY IF EXISTS "Allow public read on jobs" ON public.jobs;
+CREATE POLICY "Allow public read on jobs" ON public.jobs
   FOR SELECT USING (true);
 
--- Allow service_role and authenticated users to manage products
-DROP POLICY IF EXISTS "Allow manage on products" ON public.products;
-CREATE POLICY "Allow manage on products" ON public.products
+DROP POLICY IF EXISTS "Allow manage on jobs" ON public.jobs;
+CREATE POLICY "Allow manage on jobs" ON public.jobs
   FOR ALL USING (true);
 
--- 2. Create Refunds / Orders Table
-CREATE TABLE IF NOT EXISTS public.refunds (
+-- 2. Create Candidates Table
+CREATE TABLE IF NOT EXISTS public.candidates (
   id BIGSERIAL PRIMARY KEY,
-  refund_id TEXT UNIQUE NOT NULL,
-  order_id TEXT NOT NULL,
-  customer_name TEXT,
-  refund_amount NUMERIC NOT NULL DEFAULT 0,
-  reason TEXT,
-  order_date TIMESTAMPTZ,
-  created_at TIMESTAMPTZ DEFAULT NOW()
+  job_id BIGINT REFERENCES public.jobs(id) ON DELETE SET NULL,
+  job_title TEXT NOT NULL,
+  full_name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  phone TEXT DEFAULT '',
+  linkedin_url TEXT DEFAULT '',
+  portfolio_url TEXT DEFAULT '',
+  years_experience NUMERIC DEFAULT 0,
+  current_title TEXT DEFAULT '',
+  cover_note TEXT DEFAULT '',
+  -- Google Drive CV storage metadata
+  cv_file_name TEXT NOT NULL,
+  cv_mime_type TEXT DEFAULT 'application/pdf',
+  cv_file_size BIGINT DEFAULT 0,
+  cv_drive_file_id TEXT,
+  cv_drive_url TEXT,
+  cv_storage_status TEXT NOT NULL DEFAULT 'pending',
+  cv_storage_error TEXT,
+  cv_extracted_text TEXT,
+  -- Gemini AI CV Judgment
+  ai_score INTEGER,
+  ai_verdict TEXT,
+  ai_summary TEXT,
+  ai_strengths TEXT[] DEFAULT '{}',
+  ai_weaknesses TEXT[] DEFAULT '{}',
+  ai_skills TEXT[] DEFAULT '{}',
+  ai_recommended_role TEXT,
+  ai_model_used TEXT,
+  ai_judged_at TIMESTAMPTZ,
+  ai_status TEXT NOT NULL DEFAULT 'pending',
+  ai_error TEXT,
+  -- HR Pipeline Status
+  hr_status TEXT NOT NULL DEFAULT 'pending' CHECK (hr_status IN ('pending', 'shortlisted', 'interview', 'rejected', 'hired')),
+  hr_notes TEXT DEFAULT '',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Enable RLS
-ALTER TABLE public.refunds ENABLE ROW LEVEL SECURITY;
+CREATE INDEX IF NOT EXISTS idx_candidates_job_id ON public.candidates(job_id);
+CREATE INDEX IF NOT EXISTS idx_candidates_hr_status ON public.candidates(hr_status);
+CREATE INDEX IF NOT EXISTS idx_candidates_ai_score ON public.candidates(ai_score DESC);
+CREATE INDEX IF NOT EXISTS idx_candidates_created_at ON public.candidates(created_at DESC);
 
--- Allow read access
-DROP POLICY IF EXISTS "Allow public read on refunds" ON public.refunds;
-CREATE POLICY "Allow public read on refunds" ON public.refunds
+ALTER TABLE public.candidates ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow public insert on candidates" ON public.candidates;
+CREATE POLICY "Allow public insert on candidates" ON public.candidates
+  FOR INSERT WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Allow read on candidates" ON public.candidates;
+CREATE POLICY "Allow read on candidates" ON public.candidates
   FOR SELECT USING (true);
 
--- Allow manage access
-DROP POLICY IF EXISTS "Allow manage on refunds" ON public.refunds;
-CREATE POLICY "Allow manage on refunds" ON public.refunds
+DROP POLICY IF EXISTS "Allow manage on candidates" ON public.candidates;
+CREATE POLICY "Allow manage on candidates" ON public.candidates
   FOR ALL USING (true);
